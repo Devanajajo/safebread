@@ -16,7 +16,7 @@ export default async function DetailPesanan({ params }: { params: { id: string }
   const s = await requireUser();
   const id = Number(params.id);
   if (!Number.isInteger(id)) notFound();
-  const o = await db.order.findUnique({ where: { id }, include: { items: true, review: true } });
+  const o = await db.order.findUnique({ where: { id }, include: { items: true, review: true, proof: { select: { id: true } } } });
   if (!o || (o.userId !== s.uid && s.role !== "ADMIN")) notFound();
 
   const stage = STAGE_OF[o.status];
@@ -53,13 +53,14 @@ export default async function DetailPesanan({ params }: { params: { id: string }
         </p>
       </section>
 
-      {o.paymentMethod === "QRIS" && !o.paid && o.status !== "DIBATALKAN" && o.status !== "MENUNGGU" && (
-        <section className="card p-5 text-center">
-          <h2 className="text-lg font-bold">Bayar dengan QRIS</h2>
-          {/* Ganti public/qris.svg dengan gambar QRIS asli toko */}
+      {o.paymentMethod === "QRIS" && o.proof && (
+        <section className="card p-5">
+          <h2 className="text-lg font-bold">Bukti pembayaran QRIS</h2>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/qris.svg" alt="Kode QRIS SafeBread" className="mx-auto my-3 h-48 w-48" />
-          <p className="text-sm text-stone-600">Total {rupiah(o.total)}. Kirim bukti bayar lewat WhatsApp agar admin menandai lunas.</p>
+          <img src={`/api/bukti/${o.id}`} alt="Bukti transaksi QRIS" className="my-3 max-h-72 rounded-lg border border-line" />
+          <p className="text-sm text-stone-600">
+            {o.paid ? "Pembayaran sudah dikonfirmasi admin." : "Admin akan mencocokkan bukti ini dengan total " + rupiah(o.total) + " sebelum mengonfirmasi pesananmu."}
+          </p>
         </section>
       )}
 

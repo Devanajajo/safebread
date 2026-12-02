@@ -17,7 +17,7 @@ const NEXT: Record<string, { to: string; label: string } | undefined> = {
 
 export default async function AdminPesanan({ searchParams }: { searchParams: { status?: string } }) {
   const status = searchParams.status && STATUS_LABEL[searchParams.status] ? (searchParams.status as OrderStatus) : undefined;
-  const include = { items: true, user: true } as const;
+  const include = { items: true, user: true, proof: { select: { id: true } } } as const;
 
   const [orders, grouped] = await Promise.all([
     status
@@ -72,6 +72,19 @@ export default async function AdminPesanan({ searchParams }: { searchParams: { s
                 <li className="mt-1 font-bold">Total {rupiah(o.total)}{o.voucherCode ? ` · ${o.voucherCode}` : ""}</li>
               </ul>
             </div>
+            {o.paymentMethod === "QRIS" && (
+              <div className="text-sm">
+                {o.proof ? (
+                  <a href={`/api/bukti/${o.id}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`/api/bukti/${o.id}`} alt={`Bukti transaksi ${orderCode(o.id)}`} className="h-24 w-24 rounded-lg border border-line object-cover" />
+                    <span className="font-semibold text-toast-deep underline">Lihat bukti transaksi (cocokkan dengan {rupiah(o.total)})</span>
+                  </a>
+                ) : (
+                  <p className="text-stone-500">Tidak ada bukti transaksi (pesanan dibuat sebelum fitur unggah bukti).</p>
+                )}
+              </div>
+            )}
             <div className="flex flex-wrap gap-2 border-t border-line pt-3">
               {next && (
                 <form action={setStatusAction}>

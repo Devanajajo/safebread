@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useFormState, useFormStatus } from "react-dom";
 import { useCart, unit } from "./CartProvider";
 import { cekVoucher, placeOrderAction, type State } from "@/app/actions";
+import { ProofUpload } from "./ProofUpload";
 import { PAYMENTS, rupiah } from "@/lib/format";
 
 function Pay() {
@@ -21,6 +22,7 @@ export function CartView({ loggedIn, phone }: { loggedIn: boolean; phone: string
   const { items, ready, subtotal, setQty, remove, clear } = useCart();
   const router = useRouter();
   const [state, action] = useFormState(placeOrderAction, {} as State);
+  const [pay, setPay] = useState<string>("QRIS");
   const [code, setCode] = useState("");
   const [promo, setPromo] = useState<{ discount: number; message: string; ok: boolean } | null>(null);
   const [checking, startCheck] = useTransition();
@@ -75,15 +77,24 @@ export function CartView({ loggedIn, phone }: { loggedIn: boolean; phone: string
         <fieldset>
           <legend className="font-display text-lg font-bold">Bayar pakai apa?</legend>
           <div className="mt-2 grid grid-cols-2 gap-2">
-            {PAYMENTS.map((p, idx) => (
+            {PAYMENTS.map((p) => (
               <label key={p.key} className="cursor-pointer rounded-xl border border-line p-3 has-[:checked]:border-toast-deep has-[:checked]:bg-toast-tint">
-                <input type="radio" name="payment" value={p.key} defaultChecked={idx === 0} className="sr-only" />
+                <input type="radio" name="payment" value={p.key} checked={pay === p.key} onChange={() => setPay(p.key)} className="sr-only" />
                 <span className="block text-sm font-bold">{p.label}</span>
                 <span className="block text-xs text-stone-600">{p.hint}</span>
               </label>
             ))}
           </div>
         </fieldset>
+
+        {pay === "QRIS" && (
+          <section aria-label="Pembayaran QRIS" className="space-y-3 rounded-xl border border-toast-deep bg-toast-tint/40 p-4">
+            <p className="font-semibold">Scan kode QRIS ini, bayar {rupiah(total)}, lalu unggah bukti transaksinya.</p>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/qris.png" alt="Kode QRIS SafeBread" className="mx-auto w-full max-w-[18rem] rounded-lg bg-white" />
+            <ProofUpload />
+          </section>
+        )}
 
         <fieldset className="space-y-3">
           <legend className="font-display text-lg font-bold">Antar ke mana?</legend>

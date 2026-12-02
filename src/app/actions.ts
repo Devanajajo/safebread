@@ -96,6 +96,27 @@ async function priceCart(raw: string) {
   return { lines, subtotal: lines.reduce((a, l) => a + l.unitPrice * l.qty, 0) };
 }
 
+const MAKS_BUKTI = 4 * 1024 * 1024; // 4 MB
+
+// Cek jenis gambar dari isi file (bukan dari nama/ekstensi).
+function jenisGambar(b: Buffer): string | null {
+  if (b.length < 12) return null;
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
+  if (b.toString("ascii", 0, 4) === "RIFF" && b.toString("ascii", 8, 12) === "WEBP") return "image/webp";
+  return null;
+}
+
+async function bacaBukti(fd: FormData): Promise<{ error: string } | { mime: string; data: Buffer }> {
+  const f = fd.get("proof");
+  if (!f || typeof f === "string" || f.size === 0) return { error: "Unggah screenshot bukti transaksi QRIS sebelum memesan." };
+  if (f.size > MAKS_BUKTI) return { error: "Ukuran gambar bukti maksimal 4 MB." };
+  const data = Buffer.from(await f.arrayBuffer());
+  const mime = jenisGambar(data);
+  if (!mime) return { error: "Bukti harus berupa gambar JPG, PNG, atau WebP." };
+  return { mime, data };
+}
+
 export async function placeOrderAction(_: State, fd: FormData): Promise<State> {
   const s = await getSession();
   if (!s) return { error: "Silakan masuk dulu untuk memesan." };
@@ -107,6 +128,14 @@ export async function placeOrderAction(_: State, fd: FormData): Promise<State> {
   if (location.length < 2 || !room) return { error: "Isi nama kos/asrama dan nomor kamar." };
   if (!/^[0-9+\s-]{8,20}$/.test(phone)) return { error: "Nomor WhatsApp tidak valid." };
   if (!PAYMENTS.some((p) => p.key === payment)) return { error: "Pilih metode pembayaran." };
+
+  // QRIS: bukti transaksi wajib diunggah sebelum pesanan bisa dikirim.
+  let bukti: { mime: string; data: Buffer } | null = null;
+  if (payment === "QRIS") {
+    const r = await bacaBukti(fd);
+    if ("error" in r) return { error: r.error };
+    bukti = r;
+  }
 
   const priced = await priceCart(String(fd.get("cart") ?? ""));
   if (!priced) return { error: "Keranjang kosong atau ada menu yang sudah tidak tersedia. Periksa keranjang Anda." };
@@ -134,6 +163,7 @@ export async function placeOrderAction(_: State, fd: FormData): Promise<State> {
       total: priced.subtotal - v.discount,
       voucherCode: v.code,
       items: { create: priced.lines },
+      ...(bukti ? { proof: { create: { mime: bukti.mime, data: bukti.data } } } : {}),
     },
   });
   // Jangan redirect dari server action: kirim id pesanan ke browser, lalu browser yang pindah halaman

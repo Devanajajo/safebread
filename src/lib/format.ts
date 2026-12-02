@@ -10,13 +10,13 @@ export const STATUS_LABEL: Record<string, string> = {
 };
 
 export const PAYMENTS = [
-  { key: "QRIS", label: "QRIS", hint: "Scan setelah pesanan dikonfirmasi" },
+  { key: "QRIS", label: "QRIS", hint: "Scan kode QR lalu unggah bukti transaksi" },
   { key: "COD", label: "Tunai (COD)", hint: "Bayar ke kurir di depan kamar" },
-  { key: "GOPAY", label: "GoPay", hint: "Transfer, dikonfirmasi admin" },
-  { key: "SHOPEEPAY", label: "ShopeePay", hint: "Transfer, dikonfirmasi admin" },
 ] as const;
 
-export const paymentLabel = (k: string) => PAYMENTS.find((p) => p.key === k)?.label ?? k;
+// Pesanan lama yang dibayar lewat metode yang sudah dihapus tetap tampil dengan nama aslinya.
+const LEGACY: Record<string, string> = { GOPAY: "GoPay", SHOPEEPAY: "ShopeePay" };
+export const paymentLabel = (k: string) => PAYMENTS.find((p) => p.key === k)?.label ?? LEGACY[k] ?? k;
 
 export const WA = process.env.NEXT_PUBLIC_WA_ADMIN || "";
 export const waLink = (text: string, to = WA) => `https://wa.me/${to}?text=${encodeURIComponent(text)}`;

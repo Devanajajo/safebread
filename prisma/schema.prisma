@@ -77,6 +77,18 @@ model Order {
   updatedAt     DateTime    @updatedAt
   items         OrderItem[]
   review        Review?
+  proof         PaymentProof?
+}
+
+// Screenshot bukti transaksi QRIS. Disimpan di database (Vercel tidak bisa menyimpan file upload),
+// dan dipisah dari tabel Order supaya daftar pesanan tetap ringan.
+model PaymentProof {
+  id        Int      @id @default(autoincrement())
+  orderId   Int      @unique
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  mime      String
+  data      Bytes
+  createdAt DateTime @default(now())
 }
 
 model OrderItem {
