@@ -140,35 +140,40 @@ export async function placeOrderAction(_: State, fd: FormData): Promise<State> {
   const priced = await priceCart(String(fd.get("cart") ?? ""));
   if (!priced) return { error: "Keranjang kosong atau ada menu yang sudah tidak tersedia. Periksa keranjang Anda." };
 
-  const pending = await db.order.count({ where: { userId: s.uid, status: "MENUNGGU" } });
-  if (pending >= 3)
-    return {
-      error: "Masih ada 3 pesanan yang menunggu konfirmasi admin. Lihat statusnya di halaman Pesanan, atau tunggu sampai admin memprosesnya.",
-      lihatPesanan: true,
-    };
+  // Semua akses database dibungkus try/catch: kalau gagal, pembeli melihat pesan yang jelas
+  // (bukan halaman "Application error"), dan penyebab aslinya tercatat di Vercel > Logs.
+  try {
+    const pending = await db.order.count({ where: { userId: s.uid, status: "MENUNGGU" } });
+    if (pending >= 3)
+      return {
+        error: "Masih ada 3 pesanan yang menunggu konfirmasi admin. Lihat statusnya di halaman Pesanan, atau tunggu sampai admin memprosesnya.",
+        lihatPesanan: true,
+      };
 
-  const v = await voucherCalc(str(fd, "voucher"), priced.subtotal);
-  if (v.bad) return { error: v.message };
+    const v = await voucherCalc(str(fd, "voucher"), priced.subtotal);
+    if (v.bad) return { error: v.message };
 
-  const order = await db.order.create({
-    data: {
-      userId: s.uid,
-      location: location.slice(0, 80),
-      room: room.slice(0, 20),
-      phone,
-      paymentMethod: payment,
-      note: note || null,
-      subtotal: priced.subtotal,
-      discount: v.discount,
-      total: priced.subtotal - v.discount,
-      voucherCode: v.code,
-      items: { create: priced.lines },
-      ...(bukti ? { proof: { create: { mime: bukti.mime, data: bukti.data } } } : {}),
-    },
-  });
-  // Jangan redirect dari server action: kirim id pesanan ke browser, lalu browser yang pindah halaman
-  // (sambil mengosongkan keranjang) agar cookie sesi ikut terkirim.
-  return { orderId: order.id };
+    const order = await db.order.create({
+      data: {
+        userId: s.uid,
+        location: location.slice(0, 80),
+        room: room.slice(0, 20),
+        phone,
+        paymentMethod: payment,
+        note: note || null,
+        subtotal: priced.subtotal,
+        discount: v.discount,
+        total: priced.subtotal - v.discount,
+        voucherCode: v.code,
+        items: { create: priced.lines },
+        ...(bukti ? { proof: { create: { mime: bukti.mime, data: bukti.data } } } : {}),
+      },
+    });
+    return { orderId: order.id };
+  } catch (e) {
+    console.error("[placeOrderAction] gagal membuat pesanan:", e);
+    return { error: "Pesanan gagal disimpan karena gangguan di server. Coba lagi sebentar lagi; jika terus gagal, hubungi admin." };
+  }
 }
 
 export async function reviewAction(fd: FormData) {

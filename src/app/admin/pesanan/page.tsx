@@ -33,9 +33,9 @@ export default async function AdminPesanan({ searchParams }: { searchParams: { s
 
   return (
     <div className="space-y-4">
-      <AutoRefresh active every={15000} />
+      <AutoRefresh />
       <h1 className="text-3xl font-extrabold">Pesanan masuk</h1>
-      <p className="text-sm text-stone-600">Halaman ini menyegarkan diri tiap 15 detik. Pesanan baru dari pembeli muncul otomatis di sini.</p>
+      <p className="text-sm text-stone-600">Halaman ini diperbarui otomatis setiap beberapa detik. Pesanan baru dari pembeli muncul otomatis di sini.</p>
       <nav aria-label="Filter status" className="flex flex-wrap gap-2">
         <Link href="/admin/pesanan" className={`chip !px-3 !py-1.5 ${!status ? "bg-ink text-white" : "border border-line bg-white"}`}>Semua</Link>
         {Object.entries(STATUS_LABEL).map(([k, v]) => (

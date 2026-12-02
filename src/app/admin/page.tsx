@@ -30,7 +30,7 @@ export default async function AdminHome() {
 
   return (
     <div className="space-y-6">
-      <AutoRefresh active every={15000} />
+      <AutoRefresh />
       <h1 className="text-3xl font-extrabold">Ringkasan</h1>
       {pending > 0 && (
         <Link href="/admin/pesanan?status=MENUNGGU" className="btn-primary w-full !py-3 sm:w-auto">

@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { orderCode, rupiah } from "@/lib/format";
 import { StatusChip } from "@/components/StatusChip";
 import { ReorderButton } from "@/components/ReorderButton";
+import { AutoRefresh } from "@/components/AutoRefresh";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,7 @@ export default async function PesananPage() {
 
   return (
     <div className="space-y-5">
+      <AutoRefresh />
       <h1 className="text-3xl font-extrabold">Pesanan saya</h1>
       {orders.length === 0 && (
         <div className="card p-8 text-center">
