@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { createSession, destroySession, getSession, requireAdmin } from "@/lib/auth";
 import { PAYMENTS, rupiah } from "@/lib/format";
 
-export type State = { error?: string };
+export type State = { error?: string; orderId?: number; redirectTo?: string };
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 const num = (fd: FormData, k: string) => Math.max(0, Math.floor(Number(fd.get(k)) || 0));
 
@@ -26,7 +26,8 @@ export async function registerAction(_: State, fd: FormData): Promise<State> {
     data: { name, email, phone: phone || null, passwordHash: await bcrypt.hash(password, 10), role: "PEMBELI" },
   });
   await createSession({ uid: u.id, role: "PEMBELI", name: u.name });
-  redirect("/menu");
+  // Browser yang berpindah halaman (lihat AuthForm), bukan redirect() dari server action.
+  return { redirectTo: "/menu" };
 }
 
 export async function loginAction(_: State, fd: FormData): Promise<State> {
@@ -36,8 +37,9 @@ export async function loginAction(_: State, fd: FormData): Promise<State> {
   const u = await db.user.findUnique({ where: { email } });
   if (!u || !(await bcrypt.compare(password, u.passwordHash))) return { error: "Email atau password salah." };
   await createSession({ uid: u.id, role: u.role, name: u.name });
-  if (u.role === "ADMIN") redirect("/admin");
-  redirect(next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/admin") ? next : "/menu");
+  if (u.role === "ADMIN") return { redirectTo: "/admin" };
+  const aman = next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") && !next.startsWith("/admin");
+  return { redirectTo: aman ? next : "/menu" };
 }
 
 export async function logoutAction() {
@@ -130,7 +132,9 @@ export async function placeOrderAction(_: State, fd: FormData): Promise<State> {
       items: { create: priced.lines },
     },
   });
-  redirect(`/pesanan/${order.id}`);
+  // Jangan redirect dari server action: kirim id pesanan ke browser, lalu browser yang pindah halaman
+  // (sambil mengosongkan keranjang) agar cookie sesi ikut terkirim.
+  return { orderId: order.id };
 }
 
 export async function reviewAction(fd: FormData) {
@@ -150,12 +154,26 @@ export async function reviewAction(fd: FormData) {
 /* ---------- Admin: pesanan ---------- */
 const STATUSES = ["MENUNGGU", "DIKONFIRMASI", "DIANTAR", "SELESAI", "DIBATALKAN"] as const;
 
+// Alur status yang diizinkan. Mencegah lompatan status (mis. klik ganda atau halaman admin yang sudah usang).
+const FLOW: Record<string, string[]> = {
+  MENUNGGU: ["DIKONFIRMASI", "DIBATALKAN"],
+  DIKONFIRMASI: ["DIANTAR", "DIBATALKAN"],
+  DIANTAR: ["SELESAI"],
+  SELESAI: [],
+  DIBATALKAN: [],
+};
+
 export async function setStatusAction(fd: FormData) {
   await requireAdmin();
   const status = str(fd, "status") as (typeof STATUSES)[number];
   if (!STATUSES.includes(status)) return;
-  await db.order.update({ where: { id: num(fd, "id") }, data: { status } });
+  const id = num(fd, "id");
+  const o = await db.order.findUnique({ where: { id }, select: { status: true } });
+  if (o && FLOW[o.status]?.includes(status)) {
+    await db.order.update({ where: { id }, data: { status } });
+  }
   revalidatePath("/admin", "layout");
+  revalidatePath(`/pesanan/${id}`);
 }
 
 export async function togglePaidAction(fd: FormData) {

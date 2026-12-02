@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import type { State } from "@/app/actions";
 
@@ -22,6 +23,11 @@ export function AuthForm({
   next?: string;
 }) {
   const [state, formAction] = useFormState(action, {} as State);
+
+  // Setelah masuk/daftar berhasil, muat ulang halaman penuh agar cookie sesi terkirim dan navbar langsung benar.
+  useEffect(() => {
+    if (state.redirectTo) window.location.assign(state.redirectTo);
+  }, [state.redirectTo]);
   return (
     <form action={formAction} className="card space-y-4 p-5">
       {next && <input type="hidden" name="next" value={next} />}

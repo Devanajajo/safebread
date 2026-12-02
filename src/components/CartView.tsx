@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { useFormState, useFormStatus } from "react-dom";
 import { useCart, unit } from "./CartProvider";
 import { cekVoucher, placeOrderAction, type State } from "@/app/actions";
@@ -17,11 +18,20 @@ function Pay() {
 }
 
 export function CartView({ loggedIn, phone }: { loggedIn: boolean; phone: string }) {
-  const { items, ready, subtotal, setQty, remove } = useCart();
+  const { items, ready, subtotal, setQty, remove, clear } = useCart();
+  const router = useRouter();
   const [state, action] = useFormState(placeOrderAction, {} as State);
   const [code, setCode] = useState("");
   const [promo, setPromo] = useState<{ discount: number; message: string; ok: boolean } | null>(null);
   const [checking, startCheck] = useTransition();
+
+  // Pesanan berhasil dibuat: kosongkan keranjang lalu buka halaman lacak pesanan.
+  useEffect(() => {
+    if (state.orderId) {
+      clear();
+      router.push(`/pesanan/${state.orderId}`);
+    }
+  }, [state.orderId, clear, router]);
 
   if (!ready) return <p className="py-10 text-center text-stone-500">Memuat keranjang...</p>;
   if (items.length === 0)

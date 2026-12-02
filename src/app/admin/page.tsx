@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { orderCode, rupiah } from "@/lib/format";
+import { AutoRefresh } from "@/components/AutoRefresh";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminHome() {
-  const start = new Date();
-  start.setHours(start.getHours() + 7); // WIB
-  start.setUTCHours(0, 0, 0, 0);
-  start.setHours(start.getHours() - 7);
+  // Awal hari ini menurut WIB (UTC+7), dihitung murni dari waktu UTC sehingga sama di komputer lokal maupun Vercel.
+  const WIB = 7 * 60 * 60 * 1000;
+  const DAY = 24 * 60 * 60 * 1000;
+  const start = new Date(Math.floor((Date.now() + WIB) / DAY) * DAY - WIB);
 
   const [pending, today, revenue, rating, reviews, users] = await Promise.all([
     db.order.count({ where: { status: "MENUNGGU" } }),
@@ -29,6 +30,7 @@ export default async function AdminHome() {
 
   return (
     <div className="space-y-6">
+      <AutoRefresh active every={15000} />
       <h1 className="text-3xl font-extrabold">Ringkasan</h1>
       {pending > 0 && (
         <Link href="/admin/pesanan?status=MENUNGGU" className="btn-primary w-full !py-3 sm:w-auto">

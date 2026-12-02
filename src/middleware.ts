@@ -1,22 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { jwtVerify } from "jose";
-import { COOKIE, authKey } from "@/lib/secret";
+import { COOKIE } from "@/lib/secret";
 
-export async function middleware(req: NextRequest) {
-  const t = req.cookies.get(COOKIE)?.value;
-  let role: string | null = null;
-  if (t) {
-    try {
-      const { payload } = await jwtVerify(t, authKey());
-      role = payload.role as string;
-    } catch {}
-  }
-  const { pathname } = req.nextUrl;
-  const needAdmin = pathname.startsWith("/admin");
-  if ((needAdmin && role !== "ADMIN") || (!needAdmin && !role)) {
+// Middleware hanya memeriksa APAKAH cookie sesi ada (pengalih cepat ke halaman login).
+// Keaslian sesi dan peran (ADMIN/PEMBELI) diverifikasi di server oleh requireUser() dan requireAdmin()
+// (lihat src/lib/auth.ts, src/app/admin/layout.tsx, src/app/pesanan/*), jadi keamanan tidak bergantung pada middleware.
+export function middleware(req: NextRequest) {
+  if (!req.cookies.has(COOKIE)) {
     const url = req.nextUrl.clone();
     url.pathname = "/login";
-    url.search = `?next=${encodeURIComponent(pathname)}`;
+    url.search = `?next=${encodeURIComponent(req.nextUrl.pathname)}`;
     return NextResponse.redirect(url);
   }
   return NextResponse.next();
