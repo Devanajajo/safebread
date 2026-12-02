@@ -1,0 +1,104 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  ADMIN
+  PEMBELI
+}
+
+enum OrderStatus {
+  MENUNGGU
+  DIKONFIRMASI
+  DIANTAR
+  SELESAI
+  DIBATALKAN
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  phone        String?
+  passwordHash String
+  role         Role     @default(PEMBELI)
+  createdAt    DateTime @default(now())
+  orders       Order[]
+  reviews      Review[]
+}
+
+model MenuItem {
+  id          Int     @id @default(autoincrement())
+  name        String
+  description String  @default("")
+  price       Int
+  category    String  @default("Roti Bakar")
+  imageUrl    String?
+  available   Boolean @default(true)
+}
+
+model Topping {
+  id        Int     @id @default(autoincrement())
+  name      String
+  price     Int
+  available Boolean @default(true)
+}
+
+model Voucher {
+  id       Int     @id @default(autoincrement())
+  code     String  @unique
+  discount Int
+  minOrder Int     @default(0)
+  active   Boolean @default(true)
+}
+
+model Order {
+  id            Int         @id @default(autoincrement())
+  userId        Int
+  user          User        @relation(fields: [userId], references: [id])
+  status        OrderStatus @default(MENUNGGU)
+  location      String
+  room          String
+  phone         String
+  paymentMethod String
+  paid          Boolean     @default(false)
+  subtotal      Int
+  discount      Int         @default(0)
+  total         Int
+  voucherCode   String?
+  note          String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  items         OrderItem[]
+  review        Review?
+}
+
+model OrderItem {
+  id         Int    @id @default(autoincrement())
+  orderId    Int
+  order      Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItemId Int?
+  name       String
+  unitPrice  Int
+  qty        Int
+  toppingIds Int[]
+  toppings   String @default("")
+}
+
+model Review {
+  id        Int      @id @default(autoincrement())
+  orderId   Int      @unique
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  rating    Int
+  comment   String?
+  cold      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
