@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { createSession, destroySession, getSession, requireAdmin } from "@/lib/auth";
 import { PAYMENTS, rupiah } from "@/lib/format";
 
-export type State = { error?: string; orderId?: number; redirectTo?: string };
+export type State = { error?: string; orderId?: number; redirectTo?: string; lihatPesanan?: boolean };
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 const num = (fd: FormData, k: string) => Math.max(0, Math.floor(Number(fd.get(k)) || 0));
 
@@ -112,7 +112,11 @@ export async function placeOrderAction(_: State, fd: FormData): Promise<State> {
   if (!priced) return { error: "Keranjang kosong atau ada menu yang sudah tidak tersedia. Periksa keranjang Anda." };
 
   const pending = await db.order.count({ where: { userId: s.uid, status: "MENUNGGU" } });
-  if (pending >= 3) return { error: "Masih ada 3 pesanan yang menunggu konfirmasi. Tunggu admin memprosesnya dulu." };
+  if (pending >= 3)
+    return {
+      error: "Masih ada 3 pesanan yang menunggu konfirmasi admin. Lihat statusnya di halaman Pesanan, atau tunggu sampai admin memprosesnya.",
+      lihatPesanan: true,
+    };
 
   const v = await voucherCalc(str(fd, "voucher"), priced.subtotal);
   if (v.bad) return { error: v.message };

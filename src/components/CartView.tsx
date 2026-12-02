@@ -131,6 +131,7 @@ export function CartView({ loggedIn, phone }: { loggedIn: boolean; phone: string
         </dl>
 
         {state.error && <p role="alert" className="rounded-lg bg-orange-50 px-3 py-2 text-sm text-berry">{state.error}</p>}
+        {state.lihatPesanan && <Link href="/pesanan" className="btn-ghost w-full !py-2.5">Lihat pesanan saya</Link>}
 
         {loggedIn ? (
           <Pay />
